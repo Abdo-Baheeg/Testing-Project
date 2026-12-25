@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Login</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="card"><h2>Login</h2>
+<label for="clientId">Client ID</label><input id="clientId" type="text" placeholder="ACC-1001">
+<label for="password">Password / PIN</label><input id="password" type="password">
+<label>Role</label>
+<label><input type="radio" name="role" id="roleClient" value="Client"> Client</label>
+<label><input type="radio" name="role" id="roleAdmin" value="Administrator"> Administrator</label>
+<div class="row"><button id="loginBtn">Login</button></div>
+<div id="toast"></div>
+<p style="font-size:12px">Demo logins: client ACC-1001 / 1234 (also ACC-1002 Unverified, ACC-1003 Suspended, ACC-1004 Closed); admin ACC-0001 / 0000</p>
+</div>
+<div class="card"><h2>Register New Client</h2>
+<label for="regName">Full Name</label><input id="regName" type="text">
+<label for="regPin">Password / PIN</label><input id="regPin" type="password">
+<div class="row"><button id="registerBtn">Register</button></div>
+<div id="regToast"></div></div>
+<script src="bank.js"></script>
+<script>
+$("loginBtn").onclick=()=>{
+ const id=$("clientId").value,pw=$("password").value,r=document.querySelector("input[name=role]:checked"),role=r&&r.value;let e="";
+ if(id==="")e="Client ID cannot be blank.";
+ else if(!/^ACC-\d{4}$/.test(id))e="Invalid format. Expected format: ACC-XXXX.";
+ else if(pw.length<4)e="Password must be at least 4 characters long.";
+ else if(pw.length>8)e="Password cannot exceed 8 characters.";
+ else if(!/^[A-Za-z0-9]+$/.test(pw))e="Password must contain alphanumeric characters only.";
+ else if(!role)e="Please select a user role.";
+ if(e){toast(e,"error");return}
+ const a=load().accounts[id];
+ if(!a||a.pin!==pw||a.role!==role){toast("Invalid Client ID, password or role.","error");return}
+ sessionStorage.setItem("session",JSON.stringify({id,role}));
+ location.href=role==="Client"?"dashboard.html":"admin.html";
+};
+$("registerBtn").onclick=()=>{
+ const name=$("regName").value.trim(),pin=$("regPin").value;let e="";
+ if(name==="")e="Full name cannot be blank.";
+ else if(pin.length<4)e="Password must be at least 4 characters long.";
+ else if(pin.length>8)e="Password cannot exceed 8 characters.";
+ else if(!/^[A-Za-z0-9]+$/.test(pin))e="Password must contain alphanumeric characters only.";
+ if(e){toast(e,"error","regToast");return}
+ const d=load(),n=Math.max(...Object.keys(d.accounts).map(k=>+k.slice(4)))+1,id="ACC-"+String(n).padStart(4,"0");
+ d.accounts[id]={name,balance:0,status:"Unverified",pin,role:"Client"};
+ audit(d,"Register "+id+": [Initial] -> Unverified");save(d);
+ toast("Registered. Your Client ID is "+id+". Status: Unverified (waiting for admin verification).","success","regToast");
+};
+</script></body></html>
