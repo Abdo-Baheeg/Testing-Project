@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Client Dashboard</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="card"><h2>Client Account</h2>
+<p>Client Name: <b id="clientName"></b></p>
+<p>Account Number: <b id="accountNumber"></b></p>
+<p>Current Balance: <b id="balance"></b></p>
+<p>Account Status: <span id="statusLabel"></span></p>
+<label for="amount">Amount</label><input id="amount" type="text">
+<div id="amountError" class="err"></div>
+<label for="targetAccount">Target Account Number (Transfer)</label><input id="targetAccount" type="text" placeholder="ACC-1002">
+<div class="row"><button id="depositBtn">Deposit</button><button id="withdrawBtn">Withdraw</button><button id="transferBtn">Transfer</button></div>
+<div id="toast"></div>
+<div class="row"><button id="logoutBtn">Logout</button></div></div>
+<script src="bank.js"></script>
+<script>
+const s=session();if(!s||s.role!=="Client")location.href="login.html";
+function render(){if(!s)return;const a=load().accounts[s.id];if(!a){location.href="login.html";return}const st=a.status;
+ $("clientName").textContent=a.name;$("accountNumber").textContent=s.id;$("balance").textContent=fmt(a.balance);
+ const l=$("statusLabel");l.textContent=st;l.className="st-"+st;
+ $("depositBtn").disabled=!(st==="Verified"||st==="Suspended");
+ $("withdrawBtn").disabled=st!=="Verified";$("transferBtn").disabled=st!=="Verified";}
+function act(kind){
+ const p=parseAmount($("amount").value);$("amountError").textContent=p.err||"";if(p.err)return;
+ const d=load(),a=d.accounts[s.id];if(!a){location.href="login.html";return}const v=p.v,st=a.status;let ok,msg;
+ if(kind==="Deposit"){ok=st==="Verified"||st==="Suspended";if(ok)a.balance+=v;
+  msg=ok?"Deposit successful":"Deposit failed: Invalid amount or account closed"}
+ else if(kind==="Withdraw"){ok=st==="Verified"&&v<=a.balance;if(ok)a.balance-=v;
+  msg=ok?"Withdrawal successful":"Withdrawal failed: Insufficient funds, suspended/closed account, or invalid amount"}
+ else{const id=$("targetAccount").value.trim(),t=d.accounts[id];
+  if(!t||t.role!=="Client"){toast("Transfer failed: Account not found","error");return}
+  const day=new Date().toDateString(),used=a.daily&&a.daily.day===day?a.daily.total:0;
+  ok=st==="Verified"&&v<=LIMIT&&used+v<=LIMIT&&v<=a.balance&&t.status!=="Closed";if(ok){a.balance-=v;t.balance+=v;a.daily={day,total:used+v}}
+  msg=ok?"Transfer successful":"Transfer failed: Check status, balance, or transfer limit ($1,000.00)"}
+ audit(d,s.id+" "+kind+" "+v+(ok?" OK":" FAILED"));save(d);toast(msg,ok?"success":"error");render()}
+$("depositBtn").onclick=()=>act("Deposit");$("withdrawBtn").onclick=()=>act("Withdraw");$("transferBtn").onclick=()=>act("Transfer");
+$("logoutBtn").onclick=()=>{sessionStorage.removeItem("session");location.href="login.html"};
+window.addEventListener("storage",render);  // live refresh when the admin changes the status
+render();
+</script></body></html>
